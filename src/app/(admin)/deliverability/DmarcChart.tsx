@@ -36,10 +36,15 @@ export function DmarcChart({ series }: { series: DmarcSeriesDay[] }) {
 				})}
 			</div>
 		</div>}
-		<table className="sr-only">
-			<caption>{t("dmarc.chart.label")}</caption>
-			<thead><tr><th scope="col">{t("dmarc.col.day")}</th>{SEGMENTS.map((segment) => <th key={segment.key} scope="col">{t(`dmarc.legend.${segment.key}`)}</th>)}</tr></thead>
-			<tbody>{series.filter((day) => dayTotal(day) > 0).map((day) => <tr key={day.day}><th scope="row">{day.day}</th>{SEGMENTS.map((segment) => <td key={segment.key}>{day[segment.key]}</td>)}</tr>)}</tbody>
-		</table>
+		{/* The clip lives on a wrapper: a <table> ignores width/height from sr-only (its min-content
+		    width wins) and Firefox does not clip the <caption> of a clipped table, so the caption
+		    would show up over the sections below. */}
+		<div className="sr-only">
+			<table>
+				<caption>{t("dmarc.chart.label")}</caption>
+				<thead><tr><th scope="col">{t("dmarc.col.day")}</th>{SEGMENTS.map((segment) => <th key={segment.key} scope="col">{t(`dmarc.legend.${segment.key}`)}</th>)}</tr></thead>
+				<tbody>{series.filter((day) => dayTotal(day) > 0).map((day) => <tr key={day.day}><th scope="row">{day.day}</th>{SEGMENTS.map((segment) => <td key={segment.key}>{day[segment.key]}</td>)}</tr>)}</tbody>
+			</table>
+		</div>
 	</section>;
 }
