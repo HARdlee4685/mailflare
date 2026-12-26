@@ -89,6 +89,13 @@ export function createNodeRuntime(): NodeRuntime {
 		// Documented in .env.docker.example / docs/deploy-docker.md and read from env by the app. Without
 		// them here they never reached the code (INBOUND_REQUIRE_SIGNED_HEADERS=1 stayed off).
 		INBOUND_REQUIRE_SIGNED_HEADERS: optional("INBOUND_REQUIRE_SIGNED_HEADERS"),
+		// System mail sender (password resets), read by src/lib/email/system-mail.ts through env[...].
+		// Without them here SYSTEM_EMAIL_FROM never reached the code on the Node runtime.
+		SYSTEM_EMAIL_FROM: optional("SYSTEM_EMAIL_FROM"),
+		CF_SYSTEM_EMAIL_FROM: optional("CF_SYSTEM_EMAIL_FROM"),
+		RESEND_SYSTEM_EMAIL_FROM: optional("RESEND_SYSTEM_EMAIL_FROM"),
+		SES_SYSTEM_EMAIL_FROM: optional("SES_SYSTEM_EMAIL_FROM"),
+		SMTP_SYSTEM_EMAIL_FROM: optional("SMTP_SYSTEM_EMAIL_FROM"),
 		// Node-only sign-in settings: they reach the code only through this list.
 		COWORKINC_OIDC_ISSUER: optional("COWORKINC_OIDC_ISSUER"),
 		COWORKINC_OIDC_CLIENT_ID: optional("COWORKINC_OIDC_CLIENT_ID"),
