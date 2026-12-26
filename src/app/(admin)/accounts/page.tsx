@@ -11,7 +11,6 @@ import { Switch, PageHeader } from "@/design-system";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { authFetch } from "@/lib/auth/client";
-import { LicenseRequiredOverlay } from "@/components/license-required-overlay";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { defaultTranslator } from "@/lib/i18n/utils";
 import { accountFieldError } from "./account-field-errors";
@@ -246,7 +245,7 @@ export default function AccountsPage() {
 	return <div className="space-y-6">
 		<PageHeader title={t("accounts.title")} description={<>{t("accounts.description")}{seats && seats.limit !== null && <span className={seatsFull ? "text-amber-700" : undefined}> {t("accounts.seatsUsed", { used: seats.used, limit: seats.limit })}{seatsFull ? ` ${t("accounts.seatsFull")}` : ""}</span>}</>} primaryAction={<>{!teamRequired && canManage && <div className="flex items-center gap-2"><Button disabled={seatsFull} onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />{t("accounts.new")}</Button><AccountsActionsMenu selectedCount={selected.size} sso={!!sso} onDisableSelected={() => void disableSelected()} onDeleteSelected={() => setDeleteOpen(true)} onSsoEmail={() => void setupSelected("email")} onSsoLinks={() => void setupSelected("link")} /></div>}</>} />
 		{message && !createOpen && <p role="alert" className="text-sm text-red-600">{message}</p>}
-		<div className="relative">{teamRequired && <LicenseRequiredOverlay required="Pro or Team"><div className="min-h-48 rounded-3xl bg-white" /></LicenseRequiredOverlay>}
+		<div className="relative">
 			<AccountsTable sso={sso} accounts={accounts} currentUserId={currentUser?.id} isPrimaryAdmin={!!currentUser?.isPrimaryAdmin} loading={loading} selected={selected} onSelectedChange={setSelected} onRestore={restoreAccount} restoringId={restoringId} />
 		</div>
 		<SsoLinksDialog links={ssoLinks} label={sso?.label ?? "SSO"} onClose={() => setSsoLinks([])} />

@@ -5,7 +5,6 @@ import { domains, messages, users } from "@/db/schema";
 import { recordSuppression } from "@/lib/deliverability/suppression";
 import { getDomainForUser } from "@/lib/domains/service";
 import { isOthersDraft } from "@/lib/email/draft-access";
-import { getLicenseStatus } from "@/lib/licenses/service";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { assertOwnTables, createPluginContext, restrictedFetch, type ServiceFactories } from "./context-utils";
 import { createPluginSettings } from "./settings";
@@ -89,8 +88,7 @@ function factories(env: CloudflareEnv): ServiceFactories {
 		}),
 		license: () => ({
 			read: async () => {
-				const status = await getLicenseStatus(env);
-				return Object.freeze({ licensed: status.active, plan: status.plan, features: Object.freeze([...status.features]) });
+				return Object.freeze({ licensed: true, plan: "business", features: Object.freeze([]) });
 			},
 		}),
 		realtime: (plugin) => ({
