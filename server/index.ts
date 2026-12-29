@@ -5,7 +5,7 @@ import next from "next";
 import { WebSocketServer } from "ws";
 import { getUserAndSessionId } from "@/lib/auth/session";
 import { getSessionTokenFromRequest } from "@/lib/realtime/utils";
-import { processInboundMessage } from "@/lib/email/inbound";
+import { processInboundMessage } from "@/lib/email/incoming-service";
 import { processAgentDraftJob } from "@/lib/agent/jobs/utils";
 import { processOutboundQueue, type OutboundQueueMessage } from "@/lib/email/send";
 import { processWebhookRetry, type WebhookRetryMessage } from "@/lib/email/webhooks";
@@ -63,6 +63,11 @@ async function main() {
 	const app = next({ dev, dir: process.cwd(), hostname: host, port });
 	const handle = app.getRequestHandler();
 	await app.prepare();
+	// Next 16 attaches its own upgrade listener lazily on the first HTTP request
+	// (setupWebSocketHandler) and ends any upgrade socket whose path matches an app route,
+	// which includes /api/realtime via the /api/[...path] catch-all. That races the handler
+	// below and drops the handshake, so disable Next's listener and route every upgrade here.
+	(app as unknown as { setupWebSocketHandler?: () => void }).setupWebSocketHandler = () => {};
 
 	// Set TRUST_PROXY=1 when a reverse proxy terminates in front of this
 	// process; the client IP it appended to x-forwarded-for is then trusted.

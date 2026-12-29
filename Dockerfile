@@ -14,13 +14,17 @@ COPY package.json package-lock.json mailflare.config.json* ./
 # npm workspaces: npm ci needs the plugin SDK's manifest.
 COPY src/plugins/sdk/package.json ./src/plugins/sdk/package.json
 RUN npm ci --ignore-scripts && npm rebuild better-sqlite3
-# The plugins are downloaded into packages/plugin-<id> and linked into node_modules.
-COPY scripts/fetch-plugins.mjs scripts/fetch-plugins-utils.mjs scripts/resolve-plugins-utils.mjs scripts/plugin-migration-files.mjs scripts/plugin-version-prompt-utils.mjs ./scripts/
+# The plugins are downloaded into extensions/plugin-<id>@<version> and linked into node_modules.
+COPY scripts/fetch-plugins.mjs scripts/fetch-plugins-utils.mjs scripts/plugin-dirs.mjs scripts/resolve-plugins-utils.mjs scripts/plugin-migration-files.mjs ./scripts/
+# Fork: patch the plugin pages that shadow core pages (see scripts/fork-plugin-patches.mjs).
+COPY scripts/fork-plugin-patches.mjs ./scripts/
 COPY src/lib/plugins/migration-sql.mjs ./src/lib/plugins/migration-sql.mjs
 # A mirror for plugin repositories (default: github.com), for builds that cannot reach GitHub.
 ARG MAILFLARE_PLUGIN_REPOSITORY_BASE
 ENV MAILFLARE_PLUGIN_REPOSITORY_BASE=$MAILFLARE_PLUGIN_REPOSITORY_BASE
 RUN node scripts/fetch-plugins.mjs
+# Fork: keep the core-page fixes active on plugin-provided pages (/deliverability, /mailboxes/[id]).
+RUN node scripts/fork-plugin-patches.mjs
 
 FROM deps AS build
 COPY . .
@@ -41,7 +45,7 @@ FROM base AS runtime
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 SMTP_INBOUND_PORT=25
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 # node_modules links to the plugin SDK and the downloaded plugins.
-COPY --chown=node:node --from=build /app/packages ./packages
+COPY --chown=node:node --from=build /app/extensions ./extensions
 COPY --chown=node:node --from=build /app/src/plugins/sdk ./src/plugins/sdk
 COPY --chown=node:node --from=build /app/.next-node ./.next-node
 COPY --chown=node:node --from=build /app/dist ./dist
