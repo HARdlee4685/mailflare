@@ -19,15 +19,12 @@ jobs:
     # Update Mailflare copies .github/workflows into every installation
     # repository; this keeps the image from being built (and using Actions
     # minutes) there.
-    if: github.repository == 'coworkinc/mailflare'
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: linux/amd64
             runner: ubuntu-24.04
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -83,7 +80,6 @@ jobs:
           retention-days: 1
 
   merge:
-    if: github.repository == 'coworkinc/mailflare'
     runs-on: ubuntu-24.04
     needs: build
     permissions:

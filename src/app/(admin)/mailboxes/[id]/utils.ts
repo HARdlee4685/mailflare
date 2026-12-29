@@ -110,8 +110,10 @@ export async function deleteMailboxAlias(id: string, aliasId: string): Promise<v
 
 export async function deleteMailbox(id: string): Promise<void> {
 	const res = await authFetch(`/api/mailboxes/${id}`, { method: "DELETE" });
-	const json = (await res.json()) as { error?: string };
-	if (!res.ok) throw new Error(json.error ?? "Failed to delete mailbox");
+	const json = (await res.json().catch(() => ({}))) as { error?: string };
+	// 404 means the mailbox is already gone (for example a second click on a stale page),
+	// which is the outcome the caller wanted, so do not surface it as a failure.
+	if (!res.ok && res.status !== 404) throw new Error(json.error ?? "Failed to delete mailbox");
 
 	clearMailboxesCache();
 }

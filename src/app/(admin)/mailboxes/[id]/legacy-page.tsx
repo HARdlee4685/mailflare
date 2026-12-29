@@ -87,8 +87,12 @@ export default function MailboxSettingsPage() {
   const removeMailbox = useMutation({
     mutationFn: () => deleteMailbox(mailboxId),
     onSuccess: async () => {
+      // Drop the deleted mailbox (and its aliases) from the cache before leaving, so
+      // going back to this page cannot render the stale record and offer a second delete.
+      qc.removeQueries({ queryKey: ["mailbox", mailboxId] });
       await qc.invalidateQueries({ queryKey: ["mailboxes"] });
-      router.push(base);
+      // Replace instead of push: the deleted mailbox page must not stay in history.
+      router.replace(base);
     },
   });
 
