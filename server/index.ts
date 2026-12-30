@@ -60,14 +60,13 @@ async function main() {
 		if (typeof body === "object" && body !== null && (body as { kind?: unknown }).kind === "agent.draft" && typeof (body as { jobId?: unknown }).jobId === "string") await processAgentDraftJob(env, (body as { jobId: string }).jobId);
 	});
 
-	const app = next({ dev, dir: process.cwd(), hostname: host, port });
+	// Next attaches its own "upgrade" listener, which closes any socket whose path
+	// matches a route (/api/realtime matches api/[...path]). Give it a server that
+	// never listens, so only the listener below sees real upgrades.
+	const nextUpgrades = createServer();
+	const app = next({ dev, dir: process.cwd(), hostname: host, port, httpServer: nextUpgrades });
 	const handle = app.getRequestHandler();
 	await app.prepare();
-	// Next 16 attaches its own upgrade listener lazily on the first HTTP request
-	// (setupWebSocketHandler) and ends any upgrade socket whose path matches an app route,
-	// which includes /api/realtime via the /api/[...path] catch-all. That races the handler
-	// below and drops the handshake, so disable Next's listener and route every upgrade here.
-	(app as unknown as { setupWebSocketHandler?: () => void }).setupWebSocketHandler = () => {};
 
 	// Set TRUST_PROXY=1 when a reverse proxy terminates in front of this
 	// process; the client IP it appended to x-forwarded-for is then trusted.
@@ -113,8 +112,8 @@ async function main() {
 		const { pathname } = parse(request.url ?? "/");
 		if (pathname !== "/api/realtime") {
 			// Next's own dev-mode HMR socket, or anything else, is not ours.
-			if (dev) app.getUpgradeHandler()(request, socket, head);
-			else socket.destroy();
+			// Next has no listener until it has served its first request.
+			if (!dev || !nextUpgrades.emit("upgrade", request, socket, head)) socket.destroy();
 			return;
 		}
 		if (!isRealtimeOriginAllowed(request.headers, { appUrl: env.APP_URL, trustProxy })) {

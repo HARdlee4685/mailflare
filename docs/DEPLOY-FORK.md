@@ -2,15 +2,13 @@
 
 ## 1. 说明
 
-- 本仓库 fork 自上游 [coworkinc/mailflare](https://github.com/coworkinc/mailflare)，当前基于上游 `v0.7.2`（`f6cab0dc`）叠加自托管定制补丁，仅供自用部署，不向上游提交 PR，也不代表上游官方发行版。
-- 上游项目的许可证与版权归原作者所有（AGPL-3.0），本 fork 保留全部许可证与署名信息。
-- 预构建镜像：`ghcr.io/hardlee4685/mailflare:0.7.2`（公开包，`docker pull` 无需登录；包名沿用旧 GitHub 账号名 `hardlee4685`，与当前仓库路径不一致属正常现象）。
+- 本仓库 fork 自上游 [coworkinc/mailflare](https://github.com/coworkinc/mailflare)，当前基于上游 `v0.7.3`（`a4c853c2`）叠加自托管定制补丁，仅供自用部署，不向上游提交 PR，也不代表上游官方发行版。
+- 上游项目的许可证与版权归原作者所有（自上游 0.7.3 起为 MIT），本 fork 保留全部许可证与署名信息。
+- 预构建镜像：`ghcr.io/hardlee4685/mailflare:0.7.3`（公开包，`docker pull` 无需登录；包名沿用旧 GitHub 账号名 `hardlee4685`，与当前仓库路径不一致属正常现象）。
 
-## 2. 相对上游 v0.7.2 的定制内容
+## 2. 相对上游 v0.7.3 的定制内容
 
 - **隐藏许可证与付费墙**：`/licenses`、`/licenses/[plan]` 重定向到 `/admin`；管理后台/导航/搜索/标题/顶栏移除许可证入口与 `LicenseIndicator`；`branding` 付费回退与 `accounts` 的 `LicenseRequiredOverlay` 移除；`getLicenseEntitlements` 恒返回 `business` 全功能且席位无上限；`isTeamMailboxSharingEnabled` 恒为 `true`；插件 license 上下文恒为已授权；zh-CN/en 文案去除 Team/Pro 许可提示。
-- **系统发件人环境变量**：`SYSTEM_EMAIL_FROM` 及 `CF_/RESEND_/SES_/SMTP_SYSTEM_EMAIL_FROM` 加入 `server/runtime/env.ts` 白名单（上游 0.7.2 未透传，导致 Node 运行时读不到）。
-- **本地 WebSocket 补丁**：`server/index.ts` 在 `app.prepare()` 后禁用 Next 的 `setupWebSocketHandler`，避免 Next 16 的 upgrade 监听与自有 `/api/realtime` 处理竞态导致握手被断开。
 - **插件覆盖页面补丁**：0.7.2 中 `/deliverability` 与 `/mailboxes/[id]` 优先由插件 `plugin-app-email` 的页面渲染（核心目录同名文件仅作 fallback）。`scripts/fork-plugin-patches.mjs` 在 Dockerfile 的 deps 阶段 `fetch-plugins.mjs` 之后执行，把三处修复同步打到扩展页面：DMARC 隐藏表格外层 `div`、删除邮箱 `removeQueries({ queryKey: ["mailbox", id] })` + `router.replace`、`deleteMailbox` 对 404 视为成功。脚本幂等，找不到预期上游片段时构建失败，避免上游插件更新后静默丢补丁。
 - **CI 工作流**：`.github/workflows/docker-image.yml` 去掉上游 `if: github.repository` 守卫，仅构建 `linux/amd64`，由本仓库的 Actions 推送镜像。
 - **其它小修**：删除邮箱 404 视为成功（核心 fallback）、DMARC 隐藏表格外层 `div`、对话框组件 `"use client"` 等（部分上游已吸收或由插件页面补丁覆盖）。
@@ -18,9 +16,9 @@
 ## 3. 镜像与构建
 
 - CI 触发：`gh workflow run docker-image.yml --repo <owner>/<repo> --ref main`（需要对该仓库有写权限的 GitHub 凭据）。
-- 标签规则：分支构建产出 `<package.json 版本>`（如 `0.7.2`）与 `sha-<短哈希>`；`latest` 仅在发布 release 时产生。
-- 版本标签（如 `:0.7.2`）会被同分支后续推送覆盖；生产环境建议固定 `:sha-<短哈希>` 或镜像 digest。
-- 本地构建：`docker build -t mailflare-local:0.7.2 .`。构建时需从 GitHub 拉取约 30 个插件，`next build` 内存占用较高（建议至少 4GB 内存或临时 swap），耗时明显长于 CI，不推荐。
+- 标签规则：分支构建产出 `<package.json 版本>`（如 `0.7.3`）与 `sha-<短哈希>`；`latest` 仅在发布 release 时产生。
+- 版本标签（如 `:0.7.3`）会被同分支后续推送覆盖；生产环境建议固定 `:sha-<短哈希>` 或镜像 digest。
+- 本地构建：`docker build -t mailflare-local:0.7.3 .`。构建时需从 GitHub 拉取约 30 个插件，`next build` 内存占用较高（建议至少 4GB 内存或临时 swap），耗时明显长于 CI，不推荐。
 
 ## 4. 架构总览
 
@@ -51,14 +49,14 @@
 ## 6. 部署步骤
 
 1. **准备**：公网 `25` 端口可入站的主机；Docker 与 docker-compose；域名 DNS 管理权；SMTP 入站 TLS 证书（如 Let's Encrypt DNS-01 签发，挂载到容器 `/certs:ro`）；可发信的中继账号（如 Resend 验证域名后的 SMTP 凭据）。
-2. **拉镜像**：`docker pull ghcr.io/hardlee4685/mailflare:0.7.2`（生产建议固定 `:sha-<短哈希>` 或 digest）。
+2. **拉镜像**：`docker pull ghcr.io/hardlee4685/mailflare:0.7.3`（生产建议固定 `:sha-<短哈希>` 或 digest）。
 3. **写 `.env.docker`**：参考 `.env.docker.example`，权限 `600`。
 4. **写 compose 文件**（示例，按需调整内存限制）：
 
 ```yaml
 services:
   mailflare:
-    image: ghcr.io/hardlee4685/mailflare:0.7.2
+    image: ghcr.io/hardlee4685/mailflare:0.7.3
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
@@ -124,4 +122,5 @@ curl -s -b cookie.txt http://127.0.0.1:3000/licenses
 ## 10. 变更记录
 
 - 2026-12-29：升级上游 `v0.7.2` 并移植全部 fork 补丁；新增插件页面构建期补丁；改由 GitHub Actions 构建并推送镜像；生产切换至 GHCR 镜像。
+- 2026-12-30：升级上游 `v0.7.3`；`SYSTEM_EMAIL_FROM` 白名单与 WebSocket 升级处理已由上游修复吸收，删除对应 fork 补丁，`server/index.ts`、`server/runtime/env.ts` 与上游完全一致；上游许可证改为 MIT。
 - 2026-12-26：基于上游 0.6.9 首次部署自托管 fork。
