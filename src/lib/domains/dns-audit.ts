@@ -60,6 +60,40 @@ async function checkAny(
 }
 
 /**
+ * Selectors the bundled senders sign with: Cloudflare Email Sending publishes
+ * its key at cf2024-1._domainkey, Resend at resend._domainkey. The sending
+ * provider's own selector is probed first.
+ */
+const KNOWN_DKIM_SELECTORS: Record<string, string[]> = {
+	cloudflare: ["cf2024-1", "resend"],
+	resend: ["resend", "cf2024-1"],
+};
+
+/**
+ * Self-hosted fork: a manual-DNS zone (or a provider that reports no selector)
+ * leaves dkimSelector undefined, so the record cannot be looked up by the
+ * selector Cloudflare reports. Probe the selectors the bundled senders use and
+ * take the first name that answers. With no match the selector stays unknown,
+ * because the operator may sign with a selector this list does not know.
+ */
+async function checkKnownDkim(hostname: string, sendingProvider?: string): Promise<DnsAuthCheck> {
+	const selectors = KNOWN_DKIM_SELECTORS[sendingProvider ?? ""] ?? ["cf2024-1", "resend"];
+	// A revoked or placeholder key (`p=` with nothing after it) is published at
+	// some names and does not sign anything, so require a non-empty public key.
+	const hasPublicKey = (value: string) => /p\s*=\s*[A-Za-z0-9+/]{16,}/.test(value);
+	const results = await Promise.all(
+		selectors.map((selector) => check("dkim", "DKIM", `${selector}._domainkey.${hostname}`, "TXT", hasPublicKey)),
+	);
+	return results.find((result) => result.status === "ok") ?? {
+		record: "dkim",
+		label: "DKIM",
+		name: `*._domainkey.${hostname}`,
+		status: "unknown",
+		found: [],
+	};
+}
+
+/**
  * Where a sender's SPF record may live. Resend puts it on its return-path
  * subdomains — `send.<domain>` (a TXT, or a CNAME whose target carries the TXT)
  * and `rsend.<domain>` on newer domains — never on the apex.
@@ -99,13 +133,7 @@ export async function auditDomainDns(
 
 	const dkim: DnsAuthCheck = dkimName
 		? await check("dkim", "DKIM", dkimName, "TXT", () => true)
-		: {
-				record: "dkim",
-				label: "DKIM",
-				name: `*._domainkey.${hostname}`,
-				status: "unknown",
-				found: [],
-			};
+		: await checkKnownDkim(hostname, sendingProvider);
 
 	return { mx, spf, dkim, dmarc };
 }
